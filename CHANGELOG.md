@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The list of items the game never lets you disenchant is updated to the current client: Bough of the World Tree, Twisted Bough of the World Tree and Moonsilver Blade are no longer offered.
+
 ## v1.0.3 - 2026-11-20
 
 - `/shatter tooltip` and `/shatter skin` list their choices legibly again. They were separated by `|`, which the game hides along with the letter after it ("alwaysodifierever"); they now read `always/modifier/never` and `forever/clear/smoked/flat`.

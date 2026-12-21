@@ -16,8 +16,9 @@ heavy runtime dependencies.
 - **The porting guide is canonical:** `C:\Projects\WoW\References\Docs\PORTING-TBC-TO-FOREVER.md`. Read the
   sections you touch. New addon-agnostic findings go there; Shatter-specific ones go in
   `docs/forever-api-notes.md`.
-- **The API dump for the measured build:** `C:\Projects\WoW\References\Forever\api\forever-api-1.60.1.71037.md`.
-  `Constants.MEASURED_ON_BUILD` must match it (and the literal in the tests).
+- **The API dump:** the highest build in `C:\Projects\WoW\References\Forever\api\`
+  (`forever-api-<version>.<build>.md`). The tests check against the build `tests\kit.pin` names,
+  which can be an older one.
 - **The client's own UI source:** `C:\Projects\WoW\wow-ui-source` (`forever` branch). Read
   `SecureTemplates.lua`, `Blizzard_MailFrame`, etc. before reasoning about Blizzard behaviour.
 - **Removed globals go through `Shatter.API`** (`Compat.lua`), never bare and never injected into
@@ -30,9 +31,14 @@ heavy runtime dependencies.
   Its tests need the private `..\ForeverProbe` checkout, so they run locally only (CI sets
   `FOREVERPROBE_OPTIONAL=1`).
 - **Persistence is verified only by a full client exit**, never by `/reload`.
-- When `GetBuildInfo()` changes: re-dump the API and diff it (the shared `forever-api-dump` skill;
-  its tooling is `C:\Projects\WoW\References\Tools\ForeverAPIDump\`),
-  and land a PR titled `Measured on 1.60.1.NNNNN: ...` that bumps `MEASURED_ON_BUILD`.
+- **A new client build is a diff** (the shared `forever-api-dump` skill, run centrally): with the
+  same Interface, Shatter gets an issue only when a name it uses, or a table
+  `Tools/gen_no_disenchant.py` reads, changed. Nothing else is re-measured, and there is no
+  `Measured on ...` PR per build. `build=` in `tests\kit.pin` moves only when a name to verify
+  needs that build's lists. **An Interface bump is the full check:** the dump, the kit's build, and
+  the facts in `docs/forever-api-notes.md` measured again.
+- **Shatter never announces the build it was checked on** (#82): no build line at login. The builds
+  recorded in `ShatterDB.loadStamps` and in each learned-yield entry are diagnostic data.
 
 ## Hard Constraints
 - Do not design or implement unattended gameplay automation.
@@ -114,7 +120,10 @@ heavy runtime dependencies.
 
 ## Build, test, deploy
 - `pwsh tests/run.ps1` - luac -p over every Lua file, then every `tests/test_*.lua` under Lua 5.1
-  (`C:\Program Files (x86)\Lua\5.1`), then the Python tool tests. Must be green before every push.
+  (`C:\Program Files (x86)\Lua\5.1`), then the Python tool tests. Must be green before every push,
+  with LibGlass at its pin (without `$env:LIBGLASS`, the tests load the sibling `..\LibGlass` as it
+  is):
+  `pwsh C:\Projects\WoW\References\Tools\Use-LibAt.ps1 -Repo . -Pin -Run 'pwsh -NoProfile -File tests/run.ps1'`.
 - The test scaffolding is WowTestKit (`C:\Projects\WoW\WowTestKit`; its README is the reference)
   at the commit and client build `tests\kit.pin` names. `tests\run.ps1` puts that commit in
   `%LOCALAPPDATA%\WowTestKit\<sha>` and hands off to the kit's runner; CI fetches it with
@@ -135,10 +144,11 @@ heavy runtime dependencies.
   2026-11-16). A full client exit is only for a persistence test.
 - In game: `/console scriptErrors 1` (errors are off by default on this client).
 - **LibGlass-1.0 is embedded** (`.pkgmeta` externals, pinned to a release tag; never committed).
-  The tests load it and the deploy copies it from the sibling checkout `..\LibGlass` (or
-  `$env:LIBGLASS`); CI fetches the pinned tag. Bumping the pin is a `.pkgmeta` change plus a
-  deploy and in-game look. Material changes are LibGlass PRs. `Skin.lua` is the only place that
-  decides colours: widgets report a state (`Skin.Paint`, `Skin.Hover`), and Flat must keep painting
+  The deploy ships it at that pin, from a clean cached copy (`Use-LibAt.ps1`, #84), and prints the
+  commit. `$env:LIBGLASS` wins when it's set, and `-SiblingLibs` takes the sibling checkout
+  `..\LibGlass` instead, to try library work. A pin that can't be resolved deploys nothing. CI
+  fetches the pinned tag. Bumping the pin is a `.pkgmeta` change plus a deploy and in-game look.
+  Material changes are LibGlass PRs. `Skin.lua` is the only place that decides colours: widgets report a state (`Skin.Paint`, `Skin.Hover`), and Flat must keep painting
   the pre-glass colours. WoW Forever (the default, #23) is the tooltip's backdrop on a window panel of
   its own; panes, buttons and rows keep Flat's 1 px backdrop, recoloured, so the layout never
   depends on the look. It needs no LibGlass, so it is also the fallback for the glass looks. Rounded masks only go where `Skin.Maskable` allows (LibGlass's sliced

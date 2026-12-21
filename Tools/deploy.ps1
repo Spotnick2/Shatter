@@ -3,6 +3,7 @@
 
     Usage:
         pwsh Tools/deploy.ps1
+        pwsh Tools/deploy.ps1 -SiblingLibs  # ...with ..\LibGlass as it is
         pwsh Tools/deploy.ps1 -Probe        # ...and ShatterProbe (needs ../ForeverProbe)
         pwsh Tools/deploy.ps1 -ProbeOnly    # just ShatterProbe
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\Games\WoW\_forever_\Interface\AddOns"
@@ -20,9 +21,18 @@
     refuses that client: the Forever build there would overwrite the TBC one.
 
     The embedded LibGlass-1.0 (the TOC's Libs\ line) is not in this repo: it
-    comes from the LibGlass checkout ($env:LIBGLASS, else ..\LibGlass) through
-    that library's own Tools\deploy.ps1, first. A checkout off the .pkgmeta pin
-    is a warning, not a failure: it tests a library the release won't ship.
+    comes from a LibGlass checkout through that library's own Tools\deploy.ps1,
+    first. Which checkout (#84): by default a clean, cached copy at the .pkgmeta
+    pin, what the release ships, made by the shared Use-LibAt.ps1 -Pin -KeepSet
+    (References\Tools), which prints its commit. If the pin can't be resolved,
+    nothing is deployed. $env:LIBGLASS wins when it's set, so
+    Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys that pull request.
+    -SiblingLibs skips the pin, to try local library work: $env:LIBGLASS, else
+    ..\LibGlass, on whatever branch it is. A checkout off the pin is a warning,
+    not a failure: it tests a library the release won't ship.
+
+    ShatterProbe goes through the ForeverProbe checkout's own
+    Tools\deploy.ps1 -Module ($env:FOREVERPROBE, else ..\ForeverProbe; #83).
 #>
 
 param(
@@ -30,7 +40,9 @@ param(
     # ...and ShatterProbe (Tools\ShatterProbe), a ForeverProbe module.
     [switch]$Probe,
     # Just ShatterProbe.
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    # LibGlass from the sibling checkout, not at its .pkgmeta pin.
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,27 +58,23 @@ if (-not (Test-Path -LiteralPath $AddOnsPath)) {
 
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
 
-# ShatterProbe is a ForeverProbe module: the host goes first, and a refusal
-# leaves the probe as it was (ForeverProbe docs/GUIDE.md, section 6).
+# ShatterProbe is a ForeverProbe module, and ForeverProbe's deploy.ps1 -Module
+# does it all (#83): it checks the module (its dependency on the host, its
+# files, luac -p), copies nothing when it refuses, deploys the host first,
+# lints the module's globals, stamps the copied TOC with the commit and removes
+# files the module no longer lists.
 function Deploy-Probe {
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $hostDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $hostDeploy)) {
         throw "ForeverProbe checkout not found at $ForeverProbe (or set `$env:FOREVERPROBE)"
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { throw "ForeverProbe deploy refused; ShatterProbe was not touched" }
-    $dest = Join-Path $AddOnsPath "ShatterProbe"
-    Write-Host "Deploying ShatterProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    $files = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\ShatterProbe") -File -Include *.toc, *.lua -Recurse)
-    foreach ($f in $files) {
-        Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dest $f.Name) -Force
-        Write-Host "  $($f.Name)"
+    # A checkout from before ForeverProbe#47 has no -Module: PowerShell would put
+    # the argument in $args, deploy only the host and exit 0.
+    if (-not (Get-Command -Name $hostDeploy).Parameters.ContainsKey("Module")) {
+        throw "ForeverProbe at $ForeverProbe has no deploy.ps1 -Module (ForeverProbe#47): update that checkout"
     }
-    $keep = $files | ForEach-Object Name
-    Get-ChildItem -LiteralPath $dest -File | Where-Object { $keep -notcontains $_.Name } | ForEach-Object {
-        Write-Host "  removing stale $($_.Name)" -ForegroundColor DarkYellow
-        Remove-Item -LiteralPath $_.FullName -Force
-    }
+    & pwsh -NoProfile -File $hostDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\ShatterProbe")
+    if ($LASTEXITCODE -ne 0) { throw "ForeverProbe's deploy refused ShatterProbe (above)" }
     Write-Host "  in game: /reload, then /fp steps sh skill or /fp steps sh refuse" -ForegroundColor Yellow
 }
 
@@ -82,7 +90,7 @@ if (-not ($tocLines | Where-Object { $_ -match '^##\s*Interface:\s*16001\s*$' })
 }
 
 # Every non-blank, non-# line is a file the client loads, relative to the TOC.
-# Libs\ lines are the embedded library's, deployed from its own checkout.
+# Libs\ lines are the embedded library's, deployed by its own deploy.ps1.
 $files = @()
 foreach ($line in $tocLines) {
     $entry = $line.Trim()
@@ -111,7 +119,29 @@ if ($missing.Count -gt 0) {
     throw "Shatter.toc names files that are missing or differ in case:`n  " + ($missing -join "`n  ")
 }
 
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+# LibGlass at its .pkgmeta pin (#84). Use-LibAt.ps1 -PassThru returns the path
+# (a variable already set is kept and returned as it is) and sets nothing, so
+# the caller's session is untouched. A pin that doesn't resolve stops here,
+# before anything is copied: only -SiblingLibs reads the sibling.
+if ($SiblingLibs) {
+    $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+} else {
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for the sibling checkout):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not ($libs -and $libs["LIBGLASS"])) {
+        throw "LibGlass's .pkgmeta pin could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkout)."
+    }
+    $LibGlass = $libs["LIBGLASS"]
+}
 if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
     throw "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)."
 }

@@ -21,6 +21,6 @@ docs/captures/
 .idea/
 
 # The embedded LibGlass-1.0: the packager fetches it (.pkgmeta externals) and
-# Tools/deploy.ps1 copies it from ../LibGlass. Never committed.
+# Tools/deploy.ps1 deploys it from a checkout at that pin. Never committed.
 Libs/LibGlass-1.0/
 __pycache__/

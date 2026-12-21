@@ -1,5 +1,6 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
-# build: the same as Constants.MEASURED_ON_BUILD.
-sha=a9b2ee01084b9a8e05c11a72edb59a1245e428bc
+# build: the kit's API lists to check against. It moves at an Interface bump, or
+# when a name Shatter uses needs a newer build's lists, not at every build.
+sha=d6b3190a6015b30bb140ab5692778726598fa993
 build=71037
 api=2
