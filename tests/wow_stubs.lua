@@ -38,7 +38,7 @@
 dofile("tests/kit.lua")
 local Methods = WoW.Methods
 
-local MEASURED_BUILD = "71037"
+local CLIENT_BUILD = "71037"   -- what GetBuildInfo says, unless a test sets WoW.build
 
 ------------------------------------------------------------
 -- State, reset by WoW.reset() with the kit's
@@ -47,7 +47,7 @@ local MEASURED_BUILD = "71037"
 local function reset()
     WoW.now           = 1000  -- GetTime(); the tests' times are relative to it
     WoW.epoch         = 1790000000
-    WoW.build         = MEASURED_BUILD
+    WoW.build         = CLIENT_BUILD
     WoW.version       = "v0.2.0-alpha"
     WoW.player        = { name = "Example Surname", realm = "ClassicBetaPvE", class = "MAGE" }
     WoW.cvars         = { ActionButtonUseKeyDown = "1" }
@@ -402,7 +402,6 @@ function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 -- Game state
 ------------------------------------------------------------
 
-function time() return WoW.epoch end
 function IsShiftKeyDown() return WoW.shift end
 -- dump 5516: Shift, Alt or Ctrl.
 function IsModifierKeyDown() return WoW.shift or WoW.alt or WoW.ctrl or false end

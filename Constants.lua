@@ -11,11 +11,8 @@ Constants.SPELL_DISENCHANT = 13262
 -- 1263056 crafts it, 1307223 places it.
 Constants.SPELL_BOOSTED_DISENCHANTING = 1283701
 
--- The client build the Forever port was last measured on (API dump
--- References/Forever/api/forever-api-1.60.1.71037.md). A human bumps it after
--- re-measuring; tests/test_build.lua holds the same literal on purpose, so a
--- stale constant cannot agree with itself.
-Constants.MEASURED_ON_BUILD = "1.60.1.71037"
+-- ShatterDB.loadStamps, the persistence canary (Database:StampLoad), keeps
+-- this many, oldest dropped.
 Constants.MAX_LOAD_STAMPS = 30
 -- Learning mode (#40): the raw disenchant log keeps this many, oldest dropped.
 Constants.YIELD_LOG_MAX = 2000

@@ -103,26 +103,6 @@ local function Reactivate()
     if Shatter.SoloMode then Shatter.SoloMode:ScheduleScan("REACTIVATED", 0.1) end
 end
 
--- One line when the client is not the build these notes and the adapter
--- were measured on: something may have moved (porting guide, s0). A note
--- for the developer, so only a dev copy shows it; players on a release
--- never see it (#61). A dev copy reads "dev" (a checkout: the TOC still
--- carries the packager's token) or "dev-<revision>" (Tools/deploy.ps1
--- stamps the deployed TOC); a packaged version starts with "v".
-local function IsDevCopy(version)
-    return version == "dev" or (type(version) == "string" and version:find("^dev%-") ~= nil)
-end
-
-local function CheckBuild()
-    if not IsDevCopy(Shatter.VERSION) then return end
-    local version, build = GetBuildInfo()
-    local current = tostring(version) .. "." .. tostring(build)
-    if current ~= Shatter.Constants.MEASURED_ON_BUILD then
-        Shatter.Print(string.format("|cffffaa00This client is %s; Shatter was measured on %s.|r Report anything odd.",
-            current, Shatter.Constants.MEASURED_ON_BUILD))
-    end
-end
-
 -- Called at PLAYER_LOGIN and again on SPELLS_CHANGED / SKILL_LINES_CHANGED,
 -- so a character who learns (or unlearns) Enchanting mid-session follows
 -- without a reload. A spellbook that is not ready yet at login answers
@@ -146,7 +126,6 @@ function Shatter.EvaluateCapability()
         -- Once, on the first activation, wherever it happens (login, a late
         -- spellbook, the end of combat); inactive characters stay quiet.
         if firstTime then
-            CheckBuild()
             -- Data saved under the first name alone may be another
             -- character's: asked once (#73).
             if Shatter.OldKeyPrompt then SafeCall("OldKeyPrompt", Shatter.OldKeyPrompt.Check, Shatter.OldKeyPrompt) end

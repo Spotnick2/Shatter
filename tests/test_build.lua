@@ -1,104 +1,54 @@
 ------------------------------------------------------------
--- test_build.lua - the measured-build constant, the persistence canary,
--- price integrations that never take Shatter down, and the minimap drag
--- in the minimap's own coordinate space.
+-- test_build.lua - nothing said about the client's build at login (#82), the
+-- persistence canary, price integrations that never take Shatter down, and
+-- the minimap drag in the minimap's own coordinate space.
 ------------------------------------------------------------
 
 local H = dofile("tests/harness.lua")
 dofile("tests/wow_stubs.lua")
 
--- This literal is the point: it must be edited by hand together with the
--- constant after re-measuring a new client build (porting guide, section 0).
-local MEASURED = "1.60.1.71037"
--- A dev copy: the TOC still carries the packager's token (assembled, since
--- the packager rewrites the token wherever it appears).
-local DEV = "@" .. "project-version" .. "@"
-
-WoW.enchanter()
-WoW.loadAddon()
-eq(Shatter.Constants.MEASURED_ON_BUILD, MEASURED, "MEASURED_ON_BUILD matches the measured build")
-check(not WoW.chatText():find("Shatter was measured on", 1, true), "no notice on the measured build")
-
--- Another build, in a dev copy: one line at login.
-WoW.reset()
-dofile("tests/wow_stubs.lua")
-WoW.enchanter()
-WoW.build = "70400"
-WoW.version = DEV
-WoW.loadAddon()
-eq(Shatter.VERSION, "dev", "an unpackaged TOC reads as dev")
-check(WoW.chatText():find("This client is 1.60.1.70400; Shatter was measured on " .. MEASURED, 1, true),
-    "dev copy: a different build is announced at login")
-
--- A deployed dev copy: Tools/deploy.ps1 stamps "dev-<revision>" (or "dev"
--- without git) into the deployed TOC. The reminder is for exactly this copy.
-for _, version in ipairs({ "dev-7442134", "dev" }) do
-    WoW.reset()
-    dofile("tests/wow_stubs.lua")
-    WoW.enchanter()
-    WoW.build = "70400"
-    WoW.version = version
-    WoW.loadAddon()
-    check(WoW.chatText():find("This client is 1.60.1.70400; Shatter was measured on " .. MEASURED, 1, true),
-        "deployed " .. version .. ": a different build is announced at login")
-end
-
--- A packaged release says nothing on another build (#61): the note is for
--- the developer, not players. "develop"-like text doesn't count as dev.
-for _, version in ipairs({ "v1.0.0", "v1.0.1-beta1", "development" }) do
-    WoW.reset()
-    dofile("tests/wow_stubs.lua")
-    WoW.enchanter()
-    WoW.build = "70400"
-    WoW.version = version
-    WoW.loadAddon()
-    check(not WoW.chatText():find("Shatter was measured on", 1, true), version .. " on another build: no notice")
-end
-
--- Activation that comes later still announces it, once: a spellbook not
--- ready at login, then SPELLS_CHANGED (and more of them)...
-local function notices()
-    local n, from = 0, 1
-    local chat = WoW.chatText()
-    while true do
-        local at = chat:find("Shatter was measured on", from, true)
-        if not at then return n end
-        n, from = n + 1, at + 1
+-- A development copy on a build Shatter has never seen says nothing about it,
+-- on each path that activates Shatter (login, a late spellbook, the end of
+-- combat), on a character without Disenchant, and at the events that follow.
+-- The chat is read once, whole, for the session: never cleared, so a line
+-- printed once, or by another handler, is still there.
+-- "dev": the TOC still carries the packager's token (assembled, since the
+-- packager rewrites the token wherever it appears); "dev-<revision>" is what
+-- Tools/deploy.ps1 stamps.
+local TOKEN = "@" .. "project-version" .. "@"
+local LOGINS = {
+    { name = "login", enchanter = true, active = true },
+    { name = "a late spellbook", enchanter = true, active = true,
+        before = function() WoW.spellbookReady = false end,
+        after = function() WoW.spellbookReady = true WoW.fire("SPELLS_CHANGED") end },
+    { name = "a login in combat", enchanter = true, active = true,
+        before = function() WoW.combat = true end,
+        after = function() WoW.combat = false WoW.fire("PLAYER_REGEN_ENABLED") end },
+    { name = "no Disenchant", active = false },
+}
+for _, version in ipairs({ TOKEN, "dev-7442134" }) do
+    for _, login in ipairs(LOGINS) do
+        WoW.reset()
+        dofile("tests/wow_stubs.lua")
+        if login.enchanter then WoW.enchanter() end
+        WoW.build = "70400"
+        WoW.version = version
+        if login.before then login.before() end
+        WoW.loadAddon()
+        local label = Shatter.VERSION .. " on another build, " .. login.name
+        eq(Shatter.VERSION, version == TOKEN and "dev" or version, label .. ": a development copy")
+        if login.after then
+            eq(Shatter.isActive, false, label .. ": not active yet")
+            login.after()
+        end
+        eq(Shatter.isActive, login.active, label .. (login.active and ": active" or ": inactive"))
+        WoW.fire("PLAYER_ENTERING_WORLD", true, false)
+        WoW.fire("SPELLS_CHANGED")
+        WoW.fire("SKILL_LINES_CHANGED")
+        WoW.flushTimers()
+        eq(WoW.chatText(), "", label .. ": nothing in chat")
     end
 end
-WoW.reset()
-dofile("tests/wow_stubs.lua")
-WoW.enchanter()
-WoW.build = "70400"
-WoW.version = DEV
-WoW.spellbookReady = false
-WoW.loadAddon()
-eq(notices(), 0, "spellbook not ready at login: no notice yet")
-WoW.spellbookReady = true
-WoW.fire("SPELLS_CHANGED")
-WoW.fire("SPELLS_CHANGED")
-eq(notices(), 1, "late spellbook: announced once on activation")
-
--- ...and first activation deferred by combat (a reload in combat).
-WoW.reset()
-dofile("tests/wow_stubs.lua")
-WoW.enchanter()
-WoW.build = "70400"
-WoW.version = DEV
-WoW.combat = true
-WoW.loadAddon()
-eq(notices(), 0, "activation waiting for combat: no notice yet")
-WoW.combat = false
-WoW.fire("PLAYER_REGEN_ENABLED")
-eq(notices(), 1, "combat-deferred activation: announced once when it completes")
-
--- Non-enchanters stay quiet (no notice for an addon that does nothing there).
-WoW.reset()
-dofile("tests/wow_stubs.lua")
-WoW.build = "70400"
-WoW.version = DEV
-WoW.loadAddon()
-check(not WoW.chatText():find("Shatter was measured on", 1, true), "inactive characters get no build notice")
 
 -- loadStamps: one entry per load, carried by the SavedVariables table, never
 -- defaulted. Three "game starts" handing the table back give three stamps.
@@ -111,7 +61,7 @@ for run = 1, 3 do
     saved = ShatterDB
     eq(#saved.loadStamps, run, "load " .. run .. ": " .. run .. " stamp(s)")
 end
-eq(saved.loadStamps[3].build, MEASURED, "each stamp records the build")
+eq(saved.loadStamps[3].build, "1.60.1." .. WoW.build, "each stamp records the build")
 
 -- A fresh table (SavedVariables not read back) starts again at one.
 WoW.reset()

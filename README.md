@@ -140,9 +140,9 @@ on first (`/console scriptErrors 1`; they're off by default on this client) and 
 ## For developers
 
 - **Tests:** `pwsh tests/run.ps1` (Lua 5.1, plus Python for the tools).
-- **Deploy:** from a checkout, `pwsh Tools/deploy.ps1` copies the addon, with the LibGlass-1.0
-  checkout next to it, into `_forever_\Interface\AddOns\Shatter`. Then `/reload`, even for a
-  first install.
+- **Deploy:** from a checkout, `pwsh Tools/deploy.ps1` copies the addon, with LibGlass-1.0 at the tag
+  `.pkgmeta` pins (`-SiblingLibs`: the LibGlass checkout next to it), into
+  `_forever_\Interface\AddOns\Shatter`. Then `/reload`, even for a first install.
 - **Diagnostics:** `/shatter debug` and `/shatter trace` log what Shatter does. `/shatter sim`
   turns on simulation: fake results, no casting, nothing consumed, with a SIMULATION badge in the
   window; `/shatter simreset` shows the simulated items again.
