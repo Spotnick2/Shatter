@@ -5,12 +5,18 @@ The list is every weapon or armor piece in an equip slot, of quality 2-4
 ItemSparse Flags_0 bit 0x8000 (ITEM_FLAG_NO_DISENCHANT). Item.ClassID and
 Item.InventoryType say what the item is; ItemSparse says its quality and flags.
 
-The inputs are the wago.tools exports kept in References/Forever/db (the shared
-wago-tools skill saves them). Both must be from the same build:
+The inputs are the client's tables with the server's hotfixes applied (#85): the
+server sends items the build doesn't ship. For each table, give the path that
+the shared wago-tools skill's tool answers (a build file when no hotfix changed
+the table). Both must be from the same build:
 
-    python Tools/gen_no_disenchant.py \
-        --sparse ../References/Forever/db/forever-itemsparse-1.60.1.71542.csv \
-        --item   ../References/Forever/db/forever-item-1.60.1.71542.csv
+    python ../References/Tools/Wago/wago.py hotfixes ItemSparse Item
+    python ../References/Tools/Wago/wago.py where ItemSparse --hotfix
+    python ../References/Tools/Wago/wago.py where Item --hotfix
+    python Tools/gen_no_disenchant.py --sparse <path> --item <path>
+
+The hotfixes come from one client's cache, which can hold fewer rows later: the
+ids a run adds and drops are printed. Check the dropped ones before committing.
 
 Standard library only. tests/test_gen_no_disenchant.py covers it.
 """
@@ -26,7 +32,8 @@ CLASSES = (2, 4)            # weapon, armor
 QUALITIES = (2, 3, 4)       # uncommon, rare, epic: what ItemDisenchantLoot covers
 PER_LINE = 10
 
-BUILD_RE = re.compile(r"-(\d+\.\d+\.\d+\.\d+)\.csv$")
+BUILD_RE = re.compile(r"-(\d+\.\d+\.\d+\.\d+)(-hotfix-\d+)?\.csv$")
+IDS_RE = re.compile(r"local ids = \{(.*?)\}", re.S)
 
 
 def build_of(path):
@@ -34,6 +41,24 @@ def build_of(path):
     if not m:
         raise ValueError("no build in the file name: " + path)
     return m.group(1)
+
+
+def source_of(path):
+    """The path under References/Forever/db: a hotfix file's name repeats
+    between cache snapshots, so its snapshot folder is part of it."""
+    name = os.path.basename(path)
+    if "-hotfix-" not in name:
+        return name
+    return "hotfix/%s/%s" % (os.path.basename(os.path.dirname(os.path.abspath(path))), name)
+
+
+def ids_in(path):
+    """The ids of a list generated before; empty when there is none."""
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        m = IDS_RE.search(f.read())
+    return {int(n) for n in re.findall(r"\d+", m.group(1))} if m else set()
 
 
 def read(path):
@@ -58,7 +83,7 @@ def flagged_ids(sparse_rows, item_rows):
     return sorted(ids)
 
 
-def render(ids, build):
+def render(ids, build, sources):
     lines = [
         "local _, Shatter = ...",
         "",
@@ -68,7 +93,8 @@ def render(ids, build):
         "-- flags as never disenchantable (ItemSparse Flags_0 & 0x8000,",
         "-- ITEM_FLAG_NO_DISENCHANT): enchanter-made wands, PvP insignias and rank",
         "-- gear, some quest items. From the client's ItemSparse and Item tables,",
-        "-- build %s (wago.tools exports, References/Forever/db)." % build,
+        "-- build %s, with the server's hotfixes (#85). In References/Forever/db:" % build,
+    ] + ["--   " + s for s in sources] + [
         "-- ItemScanner:CanBeDisenchanted reads it; Constants.USE_NO_DISENCHANT_LIST",
         "-- turns it off.",
         "",
@@ -90,8 +116,8 @@ def render(ids, build):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--sparse", required=True, help="forever-itemsparse-<build>.csv")
-    parser.add_argument("--item", required=True, help="forever-item-<build>.csv")
+    parser.add_argument("--sparse", required=True, help="forever-itemsparse-<build>[-hotfix-<push>].csv")
+    parser.add_argument("--item", required=True, help="forever-item-<build>[-hotfix-<push>].csv")
     parser.add_argument("--out", default=os.path.join("Data", "NoDisenchant.lua"))
     args = parser.parse_args(argv)
 
@@ -101,9 +127,12 @@ def main(argv=None):
               file=sys.stderr)
         return 2
     ids = flagged_ids(read(args.sparse), read(args.item))
+    before = ids_in(args.out)
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:
-        f.write(render(ids, sparse_build))
+        f.write(render(ids, sparse_build, [source_of(args.sparse), source_of(args.item)]))
     print("%d items, build %s -> %s" % (len(ids), sparse_build, args.out))
+    print("added: %s" % (sorted(set(ids) - before) or "none"))
+    print("dropped: %s" % (sorted(before - set(ids)) or "none"))
     return 0
 
 

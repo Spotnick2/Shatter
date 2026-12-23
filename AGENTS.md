@@ -154,8 +154,10 @@ heavy runtime dependencies.
   depends on the look. It needs no LibGlass, so it is also the fallback for the glass looks. Rounded masks only go where `Skin.Maskable` allows (LibGlass's sliced
   masks fail on boxes small in both directions); a widget's size is set before `Skin.Fill`. See `C:\Projects\WoW\References\Docs\EMBEDDED-LIBRARIES.md`.
 - **`Data/NoDisenchant.lua` is generated** (#6): `python Tools/gen_no_disenchant.py --sparse
-  <forever-itemsparse-B.csv> --item <forever-item-B.csv>` from `References\Forever\db` (one build for
-  both; the shared wago-tools skill fetches them). Never edit it by hand: hand additions go in
+  <ItemSparse file> --item <Item file>`, on the paths `wago.py where <Table> --hotfix` gives (one build
+  for both; the shared wago-tools skill). The server's hotfixed rows are read (owner, 2026-12-22, #85):
+  they hold flagged items the build doesn't ship. They come from one client's cache, so check the ids
+  a run says it dropped. Never edit it by hand: hand additions go in
   `Constants.NON_DISENCHANTABLE`. `ItemScanner:CanBeDisenchanted` is the one intrinsic check (queue,
   Mail, tooltip); `IsCandidateDisenchantable` adds the player's choices.
 - **The material is Pearl** (`Glass.lua`, LibGlass r11; classic if an older copy wins). A skin is a
