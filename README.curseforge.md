@@ -8,7 +8,8 @@ Cast Disenchant, find the item, click it, loot, and again for the next one, all 
 the cloak you meant to keep isn't the one under the cursor. **Shatter** turns that into one button,
 for enchanters in **World of Warcraft: Forever**.
 
-**Click Shatter Next, and it disenchants the selected item. One click, one item, every time.**
+**When Shatter Next is ready, one click starts disenchanting the selected item. One click, never more
+than one item.**
 
 ## Your bags, already sorted out
 
@@ -18,7 +19,9 @@ on its own: every disenchant is a click or key press of yours.
 
 ## Keep what you want to keep
 
-- **Gear sets and soulbound items** stay out of the list. You can let soulbound items in.
+- **Soulbound items** stay out of the list, unless you let them in.
+- **Gear in your saved equipment sets** is skipped when the game tells Shatter it's part of one. That
+  isn't confirmed on the live game yet, so check the selected item before you click.
 - **Possible upgrades** can stay out too: choose an item level, or let Shatter suggest one from what
   you're wearing.
 - **Skip** an item for now, or **Ignore** it for good.
