@@ -33,7 +33,7 @@ ignore:
   - CLAUDE.md
   - SPEC.md
   - README.md
-  # Untracked (.git/info/exclude): the CurseForge description, pasted by hand.
+  # The CurseForge and Wago description, pasted there by hand.
   - README.curseforge.md
   - CHANGELOG.md
   # The packager does not apply an external's own ignore list: LibGlass's

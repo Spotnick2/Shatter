@@ -38,7 +38,8 @@ if it's running. Type `/shatter` or click Shatter's minimap button.
   first). `/shatter ignored` lists them, and `/shatter unignore <itemID or link>` removes one.
 - **What it never queues:**
   - items the game won't let you disenchant: enchanter-made wands, PvP insignias and rank gear, some
-    quest items. The list comes from the game's own item data;
+    quest items, and others such as Quel'Serrar. The list comes from the game's own item data,
+    including the items only its servers list;
   - soulbound items, unless you turn on Settings > Include soulbound items;
   - gear saved in an equipment set. A second copy of the same item outside the set is still
     queued.
