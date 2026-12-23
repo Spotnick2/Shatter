@@ -186,9 +186,10 @@ heavy runtime dependencies.
   `## Version: @project-version@`. Add a top changelog entry, merge it, then tag `main` and push
   the tag. The `v0.1.*` tags are the TBC releases: never move or delete them.
 - **A release tag (`vX.Y.Z`, not an alpha or beta) updates both READMEs** in its prep PR
-  (`RELEASING.md` §3): `README.md` and the untracked `README.curseforge.md` describe what this
+  (`RELEASING.md` §3): `README.md` and `README.curseforge.md` describe what this
   release does (new features, commands, options, changed limits) and nothing it no longer does.
-  The PR says whether `README.curseforge.md` changed: the owner pastes it into CurseForge and
+  `README.curseforge.md` is a presentation page that links to the GitHub README for the full guide;
+  it is tracked and never ships. The PR says whether it changed: the owner pastes it into CurseForge and
   Wago after the release (§4).
 - **A tag publishes three times** (`C:\Projects\WoW\References\Docs\RELEASING.md`): CurseForge
   builds its own file from the webhook. `.github/workflows/package-check.yml` checks the zip, then

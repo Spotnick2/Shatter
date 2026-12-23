@@ -6,7 +6,7 @@ your second spec or the blue worth more on the auction house isn't the one under
 
 Shatter turns that into one button. It lists what in your bags can be disenchanted, leaves out what
 you want to keep, and shows what each item should give. Click **Shatter Next** (or press its key)
-and it disenchants the selected item: one click, one item, every time.
+and, when it's ready, it starts disenchanting the selected item: one click, never more than one item.
 
 Made for **World of Warcraft: Forever**, for characters with Enchanting.
 
@@ -38,10 +38,12 @@ if it's running. Type `/shatter` or click Shatter's minimap button.
   first). `/shatter ignored` lists them, and `/shatter unignore <itemID or link>` removes one.
 - **What it never queues:**
   - items the game won't let you disenchant: enchanter-made wands, PvP insignias and rank gear, some
-    quest items. The list comes from the game's own item data;
+    quest items, and others such as Quel'Serrar. The list comes from the game's own item data,
+    including the items only its servers list;
   - soulbound items, unless you turn on Settings > Include soulbound items;
-  - gear saved in an equipment set. A second copy of the same item outside the set is still
-    queued.
+  - gear the game reports as saved in an equipment set. A second copy of the same item outside the
+    set is still queued. This isn't confirmed on the live game yet, and when the game doesn't
+    answer, the item is queued like any other: check the selected item before you click.
 - **Keeping possible upgrades.** Settings > "Keep items at or above item level" leaves items at
   or above that level out of the queue. Suggest fills it in from the lowest item level you have
   equipped (not the shirt or tabard), since nothing below it is an upgrade. Off by default.

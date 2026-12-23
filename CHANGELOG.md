@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.4 - 2026-12-23
 
 - The list of items the game never lets you disenchant is updated to the current client: Bough of the World Tree, Twisted Bough of the World Tree and Moonsilver Blade are no longer offered. It now also covers 206 items that only the game's servers list, such as Quel'Serrar, Seal of the Dawn, Rune of the Dawn, the Feralheart, Darkmantle and Soulforge sets, and Theramore and Darkspear gear.
 
